@@ -20,43 +20,81 @@ const CreateForm = () => {
     const [userInput, setUserInput] = useState('')
     const [loading, setLoading] = useState(false)
     const user = useUser()
-    const PROMPT = "On the basis of the description, please give the form in JSON format with form title, form subheading, with form having form field, form name, placeholder name, and form label, field type, field required in JSON format."
+    
+    // Updated PROMPT for better consistency
+    const PROMPT = `
+    Based on the following description, generate a form in JSON format with the following structure:
+    
+    - "title": A string for the form title.
+    - "subheading": A string for the form subheading.
+    - "fields": An array of objects, where each object represents a form field and contains:
+      - "label": The label for the form field.
+      - "name": The name of the form field (used as an identifier).
+      - "placeholder": A placeholder text for the form field.
+      - "type": The type of the form field (e.g., "text", "email", "tel", "date", "select", "textarea").
+      - "required": A boolean indicating if the field is required.
+      - If the field type is "select", include an "options" array with the available options.
+    
+    Example:
+    {
+      "title": "Football Academy Registration",
+      "subheading": "Join us and unleash your football potential!",
+      "fields": [
+        {
+          "label": "First Name",
+          "name": "firstName",
+          "placeholder": "Enter your first name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "label": "Position",
+          "name": "position",
+          "placeholder": "Select your preferred position",
+          "type": "select",
+          "options": ["Goalkeeper", "Defender", "Midfielder", "Forward"],
+          "required": true
+        }
+      ]
+    }
+    Please provide the generated form JSON in this format.`
+
     const router = useRouter(); // Initialize the router
 
 
-const onCreateClick = async () => {
-    setLoading(true);
+    const onCreateClick = async () => {
+        setLoading(true);
 
-    try {
-        const result = await AiModel.sendMessage("description: " + userInput + PROMPT);
+        try {
+            const result = await AiModel.sendMessage("description: " + userInput + PROMPT);
 
-        if (result.response.candidates && result.response.candidates.length > 0) {
-            const formContent = result.response.candidates[0].content;
-            const jsonForm = formContent?.parts[0]?.text || ''; // Ensure it's a string
-            const savedForm = await saveData(jsonForm, user?.user?.primaryEmailAddress?.emailAddress || 'Unknown');
+            if (result.response.candidates && result.response.candidates.length > 0) {
+                const formContent = result.response.candidates[0].content;
+                const jsonForm = formContent?.parts[0]?.text || ''; // Ensure it's a string
+                const savedForm = await saveData(jsonForm, user?.user?.primaryEmailAddress?.emailAddress || 'Unknown');
 
-            console.log('Saved form:', savedForm);
+                console.log('Saved form:', savedForm);
 
-            // Assuming savedForm contains the form ID in a property called `id`
-            const formId = savedForm?.id;
+                // Assuming savedForm contains the form ID in a property called `id`
+                const formId = savedForm?.id;
 
-            if (formId) {
-                // Push the dynamic route with the form ID
-                router.push(`/edit-form/${formId}`);
+                if (formId) {
+                    // Push the dynamic route with the form ID
+                    router.push(`/edit-form/${formId}`);
+                } else {
+                    console.warn('Form ID not found in the saved form');
+                }
             } else {
-                console.warn('Form ID not found in the saved form');
+                console.warn('No candidates found in the AI response');
             }
-        } else {
-            console.warn('No candidates found in the AI response');
-        }
 
-        setIsOpen(false);
-    } catch (error) {
-        console.error('Error creating form:', error);
-    } finally {
-        setLoading(false);
+            setIsOpen(false);
+        } catch (error) {
+            console.error('Error creating form:', error);
+        } finally {
+            setLoading(false);
+        }
     }
-}
 
 
     return (
