@@ -1,6 +1,7 @@
+import React, { useState, useMemo, useCallback } from 'react';
+import { useDrag, useDrop } from 'react-dnd';
+import update from 'immutability-helper'; // To easily handle array updates
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import React, { useState, useMemo } from 'react';
 import {
     Select,
     SelectContent,
@@ -9,9 +10,10 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import Fieldedit from './Fieldedit';
 
 interface Field {
@@ -26,25 +28,26 @@ interface FormfieldsProps {
     jsonform: string;
     onfieldUpdate: (value: Field, index: number) => void;
     deleteField: (index: number) => void;
+    onReorderFields: (fields: Field[]) => void; // To update field order
 }
 
-const Formfields = ({ jsonform, onfieldUpdate, deleteField }: FormfieldsProps) => {
-    // Parse the form data from JSON
+const Formfields = ({ jsonform, onfieldUpdate, deleteField, onReorderFields }: FormfieldsProps) => {
     const formData = JSON.parse(jsonform);
-
-    // Memoize the form fields to avoid unnecessary recalculations
     const formFields: Field[] = useMemo(() => formData?.fields || [], [jsonform]);
-
-    // Initialize form values based on field names
     const [formValues, setFormValues] = useState<{ [key: string]: unknown }>({});
 
-    // Handle input change
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-        const { name, value } = e.target;
-        setFormValues({
-            ...formValues,
-            [name]: value,
+    const moveField = useCallback((dragIndex: number, hoverIndex: number) => {
+        const updatedFields = update(formFields, {
+            $splice: [[dragIndex, 1], [hoverIndex, 0, formFields[dragIndex]]],
         });
+        onReorderFields(updatedFields); // Notify parent about the updated order
+    }, [formFields, onReorderFields]);
+
+    const handleChange = (name: string, value: string | string[]) => {
+        setFormValues((prevValues) => ({
+            ...prevValues,
+            [name]: value,
+        }));
     };
 
     return (
@@ -52,82 +55,17 @@ const Formfields = ({ jsonform, onfieldUpdate, deleteField }: FormfieldsProps) =
             <h2 className='font-bold text-center text-2xl'>{formData?.title}</h2>
             <h2 className='font-sm text-gray-400 text-center'>{formData?.subheading}</h2>
 
-            {/* Map over formFields with defined Field type */}
             {formFields.map((field: Field, index: number) => (
-                <div key={index} className='mb-4'>
-                    <div className='flex items-center justify-between'>
-                        <Label className='block text-gray-700 text-sm font-bold mb-2'>{field.label}</Label>
-                        {/* Edit Button */}
-                        <Fieldedit defaultValue={field} onUpdate={(value) => onfieldUpdate(value, index)} deleteField={()=>deleteField(index)}/>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        {/* Handle all text-based input types */}
-                        {['text', 'email', 'tel', 'date', 'password', 'number', 'year'].includes(field.type) ? (
-                            <Input
-                                type={field.type}
-                                name={field.name}
-                                placeholder={field.placeholder}
-                                value={formValues[field.name] as string | number | readonly string[] | undefined || ''}
-                                onChange={handleChange}
-                                className='shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline'
-                            />
-                        ) : field.type === 'select' && field.options ? (
-                            <Select onValueChange={(value) => setFormValues({ ...formValues, [field.name]: value })}>
-                                <SelectTrigger className="w-full">
-                                    <SelectValue placeholder={String(formValues[field.name] || field.placeholder)} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {field.options.map((item, index) => (
-                                        <SelectItem key={index} value={item}>
-                                            {item}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        ) : field.type === 'textarea' ? (
-                            <Textarea
-                                name={field.name}
-                                placeholder={field.placeholder}
-                                value={formValues[field.name] as string | number | readonly string[] | undefined || ''}
-                                onChange={handleChange}
-                                className='shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline'
-                            />
-                        ) : field.type === 'radio' && field.options ? (
-                            <RadioGroup
-                                onValueChange={(value) => setFormValues({ ...formValues, [field.name]: value })}
-                                className="flex gap-2"
-                            >
-                                {field.options.map((option, index) => (
-                                    <div key={index} className='flex items-center space-x-2'>
-                                        <RadioGroupItem value={option} id={`${field.name}-${option}`} />
-                                        <Label htmlFor={`${field.name}-${option}`}>{option}</Label>
-                                    </div>
-                                ))}
-                            </RadioGroup>
-                        ) : field.type === 'checkbox' && field.options ? (
-                            <div className='flex flex-wrap gap-2'>
-                                {field.options.map((option, index) => (
-                                    <label key={index} className='inline-flex items-center'>
-                                        <Checkbox
-                                            onCheckedChange={(checked) => {
-                                                const currentValues = (formValues[field.name] as string[]) || [];
-                                                const updatedValues = checked
-                                                    ? [...currentValues, option]
-                                                    : currentValues.filter((val: string) => val !== option);
-
-                                                setFormValues({
-                                                    ...formValues,
-                                                    [field.name]: updatedValues,
-                                                });
-                                            }}
-                                        />
-                                        <span className='ml-2'>{option}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        ) : null}
-                    </div>
-                </div>
+                <SortableField
+                    key={index}
+                    index={index}
+                    field={field}
+                    moveField={moveField}
+                    handleChange={handleChange} // Pass handleChange
+                    formValues={formValues}
+                    onfieldUpdate={onfieldUpdate}
+                    deleteField={deleteField}
+                />
             ))}
 
             <Button
@@ -136,6 +74,135 @@ const Formfields = ({ jsonform, onfieldUpdate, deleteField }: FormfieldsProps) =
             >
                 Submit
             </Button>
+        </div>
+    );
+};
+
+// SortableField Component
+const SortableField = ({
+    index,
+    field,
+    moveField,
+    handleChange, // We will use this to update form values
+    formValues,
+    onfieldUpdate,
+    deleteField
+}: {
+    index: number;
+    field: Field;
+    moveField: (dragIndex: number, hoverIndex: number) => void;
+    handleChange: (name: string, value: string | string[]) => void; // Modified signature
+    formValues: { [key: string]: unknown };
+    onfieldUpdate: (value: Field, index: number) => void;
+    deleteField: (index: number) => void;
+}) => {
+    const ref = React.useRef<HTMLDivElement>(null);
+
+    const [, drop] = useDrop({
+        accept: 'FIELD',
+        hover(item: { index: number }) {
+            if (item.index !== index) {
+                moveField(item.index, index);
+                item.index = index;
+            }
+        },
+    });
+
+    const [{ isDragging }, drag] = useDrag({
+        type: 'FIELD',
+        item: { index },
+        collect: (monitor) => ({
+            isDragging: monitor.isDragging(),
+        }),
+    });
+
+    drag(drop(ref));
+
+    return (
+        <div
+            ref={ref}
+            className='mb-4'
+            style={{ opacity: isDragging ? 0.5 : 1 }}
+        >
+            <div className='flex items-center justify-between'>
+                <Label className='block text-gray-700 text-sm font-bold mb-2'>{field.label}</Label>
+                <Fieldedit defaultValue={field} onUpdate={(value) => onfieldUpdate(value, index)} deleteField={() => deleteField(index)} />
+            </div>
+
+            <div className="flex items-center gap-2">
+                {/* Dynamically render different types of input fields based on field.type */}
+                {['text', 'email', 'tel', 'date', 'password', 'number', 'year'].includes(field.type) && (
+                    <Input
+                        type={field.type}
+                        name={field.name}
+                        placeholder={field.placeholder}
+                        value={formValues[field.name] as string || ''}
+                        onChange={(e) => handleChange(e.target.name, e.target.value)} // Pass name and value
+                    />
+                )}
+
+                {field.type === 'textarea' && (
+                    <Textarea
+                        name={field.name}
+                        placeholder={field.placeholder}
+                        value={formValues[field.name] as string || ''}
+                        onChange={(e) => handleChange(e.target.name, e.target.value)} // Pass name and value
+                    />
+                )}
+
+                {field.type === 'select' && field.options && (
+                    <Select
+                        value={formValues[field.name] as string || ''}
+                        onValueChange={(value) => handleChange(field.name, value)} // Handle select change
+                    >
+                        <SelectTrigger className="w-full">
+                            <SelectValue placeholder={field.placeholder} />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {field.options.map((item, idx) => (
+                                <SelectItem key={idx} value={item}>
+                                    {item}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                )}
+
+                {field.type === 'checkbox' && field.options && (
+                    <div className="flex flex-wrap gap-2">
+                        {field.options.map((option, idx) => (
+                            <label key={idx} className="inline-flex items-center">
+                                <Checkbox
+                                    checked={(formValues[field.name] as string[] || []).includes(option)}
+                                    onCheckedChange={(checked) => {
+                                        const currentValues = (formValues[field.name] as string[]) || [];
+                                        const updatedValues = checked
+                                            ? [...currentValues, option]
+                                            : currentValues.filter(val => val !== option);
+
+                                        handleChange(field.name, updatedValues); // Use handleChange
+                                    }}
+                                />
+                                <span className="ml-2">{option}</span>
+                            </label>
+                        ))}
+                    </div>
+                )}
+
+                {field.type === 'radio' && field.options && (
+                    <RadioGroup
+                        value={formValues[field.name] as string || ''}
+                        onValueChange={(value) => handleChange(field.name, value)} // Use handleChange
+                    >
+                        {field.options.map((option, idx) => (
+                            <div key={idx} className="flex items-center space-x-2">
+                                <RadioGroupItem value={option} id={`${field.name}-${option}`} />
+                                <Label htmlFor={`${field.name}-${option}`}>{option}</Label>
+                            </div>
+                        ))}
+                    </RadioGroup>
+                )}
+            </div>
         </div>
     );
 };

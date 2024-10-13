@@ -52,6 +52,24 @@ const Formui = () => {
       return prevFormData;
     });
   };
+  const handleReorderFields = (updatedFields: Field[]) => {
+    setFormData((prevFormData) => {
+      if (prevFormData) {
+        const parsedJsonForm = JSON.parse(prevFormData.jsonform);
+        parsedJsonForm.fields = updatedFields; // Update the field order
+  
+        // Create the updated form data with the reordered fields
+        const updatedFormData = {
+          ...prevFormData,
+          jsonform: JSON.stringify(parsedJsonForm),
+        };
+  
+        // Set the updated form data
+        return updatedFormData;
+      }
+      return prevFormData;
+    });
+  };
   const deleteField = (index: number) => {
     setFormData(prevFormData => {
       if (prevFormData) {
@@ -163,7 +181,7 @@ const Formui = () => {
 
         <div className='grid grid-cols-1 md:grid-cols-3'>
           <div className='p-4 rounded-lg shadow-md gap-5'>Controller</div>
-          <div className='md:col-span-2 border rounder-lg p-4 flex items-center justify-center'><Formfields jsonform={formData.jsonform} onfieldUpdate={onFieldUpdate} deleteField={deleteField} /></div>
+          <div className='md:col-span-2 border rounder-lg p-4 flex items-center justify-center'><Formfields jsonform={formData.jsonform} onfieldUpdate={onFieldUpdate} deleteField={deleteField} onReorderFields={handleReorderFields} /></div>
         </div>
       </div>
     </div>

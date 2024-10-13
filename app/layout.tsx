@@ -23,6 +23,7 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="en" data-theme = "light">
         <body>
+          
           <Header />
           <SignedOut>
           </SignedOut>
