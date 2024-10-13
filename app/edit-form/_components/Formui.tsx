@@ -65,6 +65,7 @@ const Formui = () => {
         };
   
         // Set the updated form data
+        setUpdateTrigger(Date.now()); // Update updateTrigger with a new timestamp
         return updatedFormData;
       }
       return prevFormData;
