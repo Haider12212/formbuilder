@@ -1,6 +1,6 @@
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
     Select,
     SelectContent,
@@ -14,7 +14,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import Fieldedit from './Fieldedit';
 
-// Step 1: Define Field Interface
 interface Field {
     label: string;
     type: string;
@@ -24,16 +23,20 @@ interface Field {
 }
 
 interface FormfieldsProps {
-    jsonform: string; // JSON string for form data
+    jsonform: string;
+    onfieldUpdate: (value: Field, index: number) => void;
+    deleteField: (index: number) => void;
 }
 
-const Formfields = ({ jsonform }: FormfieldsProps) => {
+const Formfields = ({ jsonform, onfieldUpdate, deleteField }: FormfieldsProps) => {
     // Parse the form data from JSON
     const formData = JSON.parse(jsonform);
 
-    // Step 2: Define form values and types for fields
-    const [formValues, setFormValues] = useState<{ [key: string]: string }>({});
-    const [formFields] = useState<Field[]>(formData?.fields || []);
+    // Memoize the form fields to avoid unnecessary recalculations
+    const formFields: Field[] = useMemo(() => formData?.fields || [], [jsonform]);
+
+    // Initialize form values based on field names
+    const [formValues, setFormValues] = useState<{ [key: string]: unknown }>({});
 
     // Handle input change
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -49,29 +52,29 @@ const Formfields = ({ jsonform }: FormfieldsProps) => {
             <h2 className='font-bold text-center text-2xl'>{formData?.title}</h2>
             <h2 className='font-sm text-gray-400 text-center'>{formData?.subheading}</h2>
 
-            {/* Step 3: Map over formFields with defined Field type */}
+            {/* Map over formFields with defined Field type */}
             {formFields.map((field: Field, index: number) => (
                 <div key={index} className='mb-4'>
                     <div className='flex items-center justify-between'>
                         <Label className='block text-gray-700 text-sm font-bold mb-2'>{field.label}</Label>
                         {/* Edit Button */}
-                        <Fieldedit defaultValue={field} fieldLabel={field.label} />
+                        <Fieldedit defaultValue={field} onUpdate={(value) => onfieldUpdate(value, index)} deleteField={()=>deleteField(index)}/>
                     </div>
                     <div className="flex items-center gap-2">
-                        {/* Handle all text-based input types (including password, number, etc.) */}
+                        {/* Handle all text-based input types */}
                         {['text', 'email', 'tel', 'date', 'password', 'number', 'year'].includes(field.type) ? (
                             <Input
                                 type={field.type}
                                 name={field.name}
                                 placeholder={field.placeholder}
-                                value={formValues[field.name] || ''}
+                                value={formValues[field.name] as string | number | readonly string[] | undefined || ''}
                                 onChange={handleChange}
                                 className='shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline'
                             />
                         ) : field.type === 'select' && field.options ? (
                             <Select onValueChange={(value) => setFormValues({ ...formValues, [field.name]: value })}>
                                 <SelectTrigger className="w-full">
-                                    <SelectValue placeholder={field.placeholder} />
+                                    <SelectValue placeholder={String(formValues[field.name] || field.placeholder)} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {field.options.map((item, index) => (
@@ -85,7 +88,7 @@ const Formfields = ({ jsonform }: FormfieldsProps) => {
                             <Textarea
                                 name={field.name}
                                 placeholder={field.placeholder}
-                                value={formValues[field.name] || ''}
+                                value={formValues[field.name] as string | number | readonly string[] | undefined || ''}
                                 onChange={handleChange}
                                 className='shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline'
                             />
@@ -106,10 +109,17 @@ const Formfields = ({ jsonform }: FormfieldsProps) => {
                                 {field.options.map((option, index) => (
                                     <label key={index} className='inline-flex items-center'>
                                         <Checkbox
-                                            onCheckedChange={(checked) => setFormValues({
-                                                ...formValues,
-                                                [field.name]: checked ? option : '',
-                                            })}
+                                            onCheckedChange={(checked) => {
+                                                const currentValues = (formValues[field.name] as string[]) || [];
+                                                const updatedValues = checked
+                                                    ? [...currentValues, option]
+                                                    : currentValues.filter((val: string) => val !== option);
+
+                                                setFormValues({
+                                                    ...formValues,
+                                                    [field.name]: updatedValues,
+                                                });
+                                            }}
                                         />
                                         <span className='ml-2'>{option}</span>
                                     </label>

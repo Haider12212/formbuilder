@@ -5,7 +5,16 @@ import { getForm } from '@/actions/getForm';
 import { ArrowLeft } from 'lucide-react';
 import { useUser } from '@clerk/nextjs';
 import Formfields from './Formfields';
+import { updateForm } from '@/actions/updateForm';
+import { toast } from "sonner"
 
+interface Field {
+  label: string;
+  type: string;
+  name: string;
+  placeholder: string;
+  options?: string[];
+}
 const Formui = () => {
   const router = useRouter();
   const params = useParams();
@@ -22,6 +31,46 @@ const Formui = () => {
   const [loading, setLoading] = useState(true);
   const [unauthorized, setUnauthorized] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [updateTrigger, setUpdateTrigger] = useState<number>(0); // Initialize updateTrigger
+
+  const onFieldUpdate = (value: Field, index: number) => {
+    setFormData(prevFormData => {
+      if (prevFormData) {
+        const parsedJsonForm = JSON.parse(prevFormData.jsonform);
+        parsedJsonForm.fields[index] = { ...parsedJsonForm.fields[index], label: value.label, placeholder: value.placeholder };
+  
+        // Deep copy to ensure React triggers a re-render
+        const updatedFormData = {
+          ...prevFormData,
+          jsonform: JSON.stringify(parsedJsonForm)
+        };
+  
+        setUpdateTrigger(Date.now());
+        toast('Field Updated Successfully') // Update updateTrigger with a new timestamp
+        return updatedFormData;
+      }
+      return prevFormData;
+    });
+  };
+  const deleteField = (index: number) => {
+    setFormData(prevFormData => {
+      if (prevFormData) {
+        const parsedJsonForm = JSON.parse(prevFormData.jsonform);
+        parsedJsonForm.fields.splice(index, 1);
+  
+        // Deep copy to ensure React triggers a re-render
+        const updatedFormData = {
+          ...prevFormData,
+          jsonform: JSON.stringify(parsedJsonForm)
+        };
+  
+        setUpdateTrigger(Date.now());
+        toast("Field Deleted Successfully") // Update updateTrigger with a new timestamp
+        return updatedFormData;
+      }
+      return prevFormData;
+    });
+  }
 
   useEffect(() => {
     if (!isLoaded) return; // Wait until the user data is loaded
@@ -50,6 +99,14 @@ const Formui = () => {
 
     fetchData();
   }, [isLoaded, formId, user]);
+
+  // Add this useEffect for updating the UI when updateTrigger changes
+  useEffect(() => {
+    if (updateTrigger) {
+      updateForm(Number(formId), formData?.jsonform || '');
+      // Additional logic if needed when form is updated
+    }
+  }, [updateTrigger]); // Depend on updateTrigger to update UI components
 
   // Loading state until the user is fully loaded
   if (!isLoaded || loading) {
@@ -106,8 +163,7 @@ const Formui = () => {
 
         <div className='grid grid-cols-1 md:grid-cols-3'>
           <div className='p-4 rounded-lg shadow-md gap-5'>Controller</div>
-          <div className='md:col-span-2 border rounder-lg p-4 flex items-center justify-center'><Formfields jsonform={formData.jsonform} /></div>
-
+          <div className='md:col-span-2 border rounder-lg p-4 flex items-center justify-center'><Formfields jsonform={formData.jsonform} onfieldUpdate={onFieldUpdate} deleteField={deleteField} /></div>
         </div>
       </div>
     </div>

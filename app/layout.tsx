@@ -6,6 +6,7 @@ import {
   SignedOut,
 } from '@clerk/nextjs'
 import "./globals.css";
+import { Toaster } from "@/components/ui/sonner";
 
 
 export const metadata: Metadata = {
@@ -27,6 +28,8 @@ export default function RootLayout({
           </SignedOut>
           <SignedIn>
           </SignedIn>
+          <Toaster />
+
           {children}
         </body>
       </html>
