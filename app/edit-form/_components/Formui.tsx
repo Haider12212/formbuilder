@@ -2,10 +2,11 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { getForm } from '@/actions/getForm';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, PlusIcon } from 'lucide-react';
 import { useUser } from '@clerk/nextjs';
 import Formfields from './Formfields';
 import { updateForm } from '@/actions/updateForm';
+import FieldController from './Fieldcontroller';
 import { toast } from "sonner"
 
 interface Field {
@@ -38,13 +39,13 @@ const Formui = () => {
       if (prevFormData) {
         const parsedJsonForm = JSON.parse(prevFormData.jsonform);
         parsedJsonForm.fields[index] = { ...parsedJsonForm.fields[index], label: value.label, placeholder: value.placeholder };
-  
+
         // Deep copy to ensure React triggers a re-render
         const updatedFormData = {
           ...prevFormData,
           jsonform: JSON.stringify(parsedJsonForm)
         };
-  
+
         setUpdateTrigger(Date.now());
         toast('Field Updated Successfully') // Update updateTrigger with a new timestamp
         return updatedFormData;
@@ -57,13 +58,13 @@ const Formui = () => {
       if (prevFormData) {
         const parsedJsonForm = JSON.parse(prevFormData.jsonform);
         parsedJsonForm.fields = updatedFields; // Update the field order
-  
+
         // Create the updated form data with the reordered fields
         const updatedFormData = {
           ...prevFormData,
           jsonform: JSON.stringify(parsedJsonForm),
         };
-  
+
         // Set the updated form data
         setUpdateTrigger(Date.now()); // Update updateTrigger with a new timestamp
         return updatedFormData;
@@ -76,13 +77,13 @@ const Formui = () => {
       if (prevFormData) {
         const parsedJsonForm = JSON.parse(prevFormData.jsonform);
         parsedJsonForm.fields.splice(index, 1);
-  
+
         // Deep copy to ensure React triggers a re-render
         const updatedFormData = {
           ...prevFormData,
           jsonform: JSON.stringify(parsedJsonForm)
         };
-  
+
         setUpdateTrigger(Date.now());
         toast("Field Deleted Successfully") // Update updateTrigger with a new timestamp
         return updatedFormData;
@@ -90,6 +91,27 @@ const Formui = () => {
       return prevFormData;
     });
   }
+  const addField = (newField: Field) => {
+    setFormData((prevFormData) => {
+      if (prevFormData) {
+        const parsedJsonForm = JSON.parse(prevFormData.jsonform);
+        parsedJsonForm.fields.push(newField);
+
+        // Create the updated form data with the new field
+        const updatedFormData = {
+          ...prevFormData,
+          jsonform: JSON.stringify(parsedJsonForm),
+        };
+
+        // Set the updated form data
+        setUpdateTrigger(Date.now()); // Update updateTrigger with a new timestamp
+        toast("Field Added Successfully"); // Show a toast message
+        return updatedFormData;
+      }
+      return prevFormData;
+    });
+  };
+
 
   useEffect(() => {
     if (!isLoaded) return; // Wait until the user data is loaded
@@ -175,18 +197,53 @@ const Formui = () => {
 
   return (
     <div className="max-w-4xl mx-auto p-6 bg-white shadow-md rounded-lg mt-10">
-      <div className='p-10'>
-        <h2 className='flex gap-2 items-center my-5 cursor-pointer hover:font-bold' onClick={() => router.back()}>
+      <div className="p-10">
+        {/* Back Button */}
+        <h2
+          className="flex gap-2 items-center my-5 cursor-pointer hover:font-bold"
+          onClick={() => router.back()}
+        >
           <ArrowLeft /> Back
         </h2>
-
-        <div className='grid grid-cols-1 md:grid-cols-3'>
-          <div className='p-4 rounded-lg shadow-md gap-5'>Controller</div>
-          <div className='md:col-span-2 border rounder-lg p-4 flex items-center justify-center'><Formfields jsonform={formData.jsonform} onfieldUpdate={onFieldUpdate} deleteField={deleteField} onReorderFields={handleReorderFields} /></div>
+  
+        {/* Grid Layout */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-1">
+          
+          {/* FieldController Container */}
+          <div className="p-6 bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg shadow-lg flex flex-col items-center justify-center space-y-6 border border-blue-200 hover:shadow-2xl transition-shadow duration-300 transform hover:-translate-y-1 hover:scale-105">
+      
+      {/* Header Section */}
+      <h3 className="text-2xl font-semibold text-blue-600 flex items-center gap-2">
+        <PlusIcon className="h-6 w-6 text-blue-500 animate-bounce" aria-hidden="true" />
+        Add New Field
+      </h3>
+      
+      {/* FieldController Component */}
+      <div className="w-full">
+        <FieldController addField={addField} />
+      </div>
+      
+      {/* Optional: Help Text or Tooltip */}
+      <p className="text-sm text-blue-500 text-center">
+        Drag and drop fields from the library or create custom ones.
+      </p>
+    </div>
+          
+          {/* Formfields Container */}
+          <div className="md:col-span-2 border rounded-lg p-4 flex items-center justify-center">
+            <Formfields
+              jsonform={formData.jsonform}
+              onfieldUpdate={onFieldUpdate}
+              deleteField={deleteField}
+              onReorderFields={handleReorderFields}
+            />
+          </div>
+          
         </div>
       </div>
     </div>
   );
+  
 };
 
 export default Formui;
