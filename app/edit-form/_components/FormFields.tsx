@@ -1,3 +1,4 @@
+'use client'
 import React, { useState, useMemo, useCallback } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import update from 'immutability-helper'; // To easily handle array updates

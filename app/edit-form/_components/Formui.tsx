@@ -2,12 +2,14 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { getForm } from '@/actions/getForm';
-import { ArrowLeft, PlusIcon } from 'lucide-react';
+import { ArrowLeft, PlusIcon, Share2, SquareArrowOutUpRight } from 'lucide-react';
 import { useUser } from '@clerk/nextjs';
-import Formfields from './Formfields';
+import Formfields from './FormFields';
 import { updateForm } from '@/actions/updateForm';
 import FieldController from './Fieldcontroller';
 import { toast } from "sonner"
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 interface Field {
   label: string;
@@ -16,6 +18,7 @@ interface Field {
   placeholder: string;
   options?: string[];
 }
+
 const Formui = () => {
   const router = useRouter();
   const params = useParams();
@@ -199,13 +202,22 @@ const Formui = () => {
     <div className="max-w-4xl mx-auto p-6 bg-white shadow-md rounded-lg mt-10">
       <div className="p-10">
         {/* Back Button */}
-        <h2
-          className="flex gap-2 items-center my-5 cursor-pointer hover:font-bold"
-          onClick={() => router.back()}
-        >
-          <ArrowLeft /> Back
-        </h2>
-  
+        <div className='flex justify-between items-center gap-1'>
+
+          <h2
+            className="flex gap-2 items-center my-5 cursor-pointer hover:font-bold"
+            onClick={() => router.back()}
+          >
+            <ArrowLeft /> Back
+          </h2>
+          <div className='flex gap-2'>
+            <Link href={`/aiform/${formId}`} passHref target='_blank'>
+            <Button className='gap-2 '> <SquareArrowOutUpRight className='w-5 h-5'/> Live Preview</Button>
+            </Link>
+            <Button className='gap-2 bg-blue-500 hover:bg-blue-400'> <Share2 className='w-5 h-5'/> Share</Button>
+          </div>
+
+        </div>
         {/* Grid Layout */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-1">
           
